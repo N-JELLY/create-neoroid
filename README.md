@@ -10,7 +10,7 @@
 
 画像、イラスト、既存のVRM、または文章をもとに、純正NeoRoidのパーツを組み合わせて **VRM 1.0** のアバターを作る非公式のAIエージェント向けスキルです。髪型や配色の選択から、表情の確認、VRMの書き出しまでまとめて依頼できます。
 
-**[素材同梱版をダウンロード](https://github.com/N-JELLY/create-neoroid/raw/refs/heads/main/dist/create-neoroid-bundled.zip)**　·　[パーツ早見表](assets/catalog.png)　·　[Credits](#credits)
+**[素材同梱版をダウンロード](https://github.com/N-JELLY/create-neoroid/raw/refs/heads/main/dist/create-neoroid-bundled.zip)**　·　[パーツ早見表](assets/catalog.png)　·　[クレジット](#クレジット)
 
 ## 制作例　N-JELLY
 
@@ -80,9 +80,9 @@ node ./scripts/vrm.cjs inspect ./Avatar-v2.vrm
 
 </details>
 
-## Credits
+## クレジット
 
-### Skill and source assets
+### スキルと同梱素材
 
 ```text
 NeoRoid Creator 2 Original System : Aetoriz, orange, rhenium, tuttu
@@ -90,16 +90,16 @@ Model : amayadori, mohu_yan
 Skill Development : N-JELLY
 ```
 
-The bundled meshes and textures come from [NeoRoid Creator 2](https://neoroid-creator.pages.dev/). See [NeoRoidHub for Unity](https://booth.pm/ja/items/2562276) for the original system and model credits.
+同梱のメッシュとテクスチャは [NeoRoid Creator 2](https://neoroid-creator.pages.dev/) の素材です。元のシステムとモデルのクレジットは [NeoRoidHub for Unity](https://booth.pm/ja/items/2562276) で確認できます。
 
-### N-JELLY example
+### N-JELLYの制作例
 
 - Original VRM (NJelly_VRM10) by Rime
-- NeoRoid adaptation by N-JELLY, created with this skill
+- NeoRoid adaptation by N-JELLY
 
-### Generated VRM files
+### 生成したVRMに記録される情報
 
-The skill writes the original system and model credits to `extensions.VRMC_vrm.meta.references`. The avatar author is set separately in `meta.authors` and defaults to `Anonymous`. Include any additional credits required by your reference materials.
+このスキルは、元のシステムとモデルのクレジットをVRMの `extensions.VRMC_vrm.meta.references` に書き込みます。アバターの作者名は `meta.authors` に記録され、指定がなければ `Anonymous` になります。参照素材の利用条件で追加のクレジット表記が必要な場合は、制作を依頼するときにその内容も指定してください。
 
 ## 不具合を報告するとき
 
