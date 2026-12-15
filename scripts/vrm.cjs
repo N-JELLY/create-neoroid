@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const hash = data => require('node:crypto').createHash('sha256').update(data).digest('hex');
 const credits = [
   'NeoRoid Creator 2 Original System : Aetoriz, orange, rhenium, tuttu',
-  'Model : amayadori, mohu_yan'
+  'Model : amayadori, mohu_yan',
+  'Skill Development : N-JELLY'
 ];
 
 function dependency(name) {

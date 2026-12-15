@@ -92,14 +92,9 @@ Skill Development : N-JELLY
 
 同梱のメッシュとテクスチャは [NeoRoid Creator 2](https://neoroid-creator.pages.dev/) の素材です。元のシステムとモデルのクレジットは [NeoRoidHub for Unity](https://booth.pm/ja/items/2562276) で確認できます。
 
-### N-JELLYの制作例
-
-- Original VRM (NJelly_VRM10) by Rime
-- NeoRoid adaptation by N-JELLY
-
 ### 生成したVRMに記録される情報
 
-このスキルは、元のシステムとモデルのクレジットをVRMの `extensions.VRMC_vrm.meta.references` に書き込みます。アバターの作者名は `meta.authors` に記録され、指定がなければ `Anonymous` になります。参照素材の利用条件で追加のクレジット表記が必要な場合は、制作を依頼するときにその内容も指定してください。
+このスキルは、上記3行のクレジットを完成VRMの `extensions.VRMC_vrm.meta.references` に1行ずつ自動で書き込みます。アバターの作者名は別途 `meta.authors` に記録され、指定がなければ `Anonymous` になります。参照素材の利用条件で追加のクレジット表記が必要な場合は、制作を依頼するときにその内容も指定してください。
 
 ## 不具合を報告するとき
 

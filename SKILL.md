@@ -48,16 +48,16 @@ VRMを参照する場合は `node "$s/check.cjs" "$inputModel" source-head.png h
 
 丸みのある面は、隣り合う三角形で共有する辺の座標を一致させ、外側から見た頂点順をそろえる。法線の自動補間を活かし、面ごとに影色を塗り分けない。鋭い縁や板の表裏は分ける。髪の束、布の丸み、金属の折り目はそれぞれ [設計設定](references/design.md) の `smoothAngle` を選び、斜めから見て陰影の切れ目と輪郭を確認する。色の段差もなじませたい曲面だけ `smoothColors` を有効にする。
 
-## Credits
+## クレジット
 
-### Skill and source assets
+### スキルと同梱素材
 
 - NeoRoid Creator 2 Original System : Aetoriz, orange, rhenium, tuttu
 - Model : amayadori, mohu_yan
 - Skill Development : N-JELLY
 
-The bundled assets come from [NeoRoid Creator 2](https://neoroid-creator.pages.dev/). See [NeoRoidHub for Unity](https://booth.pm/ja/items/2562276) for the original credits.
+同梱素材は [NeoRoid Creator 2](https://neoroid-creator.pages.dev/) のもの。元のクレジットは [NeoRoidHub for Unity](https://booth.pm/ja/items/2562276) を参照する。
 
-### Generated VRM files
+### 完成VRMへの記録
 
-Write the original system and model credits as separate entries in `extensions.VRMC_vrm.meta.references`. Keep skill development credits separate from avatar authorship. Omit web conversion tool credits. Add other credits only for materials used. Do not assume that the CC0 terms for Hub submissions cover bundled assets or user inputs.
+書き出し時に上記3行が `extensions.VRMC_vrm.meta.references` に個別の項目として自動で入る。アバターの作者名は `meta.authors` に別途指定する。Web変換ツールのクレジットは含めない。必要な参照元の表記は設計JSONの `references` に追加する。Hub投稿作品のCC0条件が同梱素材や入力素材にも適用されると決めつけない。
