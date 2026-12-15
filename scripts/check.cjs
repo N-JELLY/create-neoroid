@@ -1,0 +1,88 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {read,dependency,save,credits}=require('./vrm.cjs');
+const [input,out,mode]=process.argv.slice(2);
+const ref=mode==='ref';
+(async()=>{
+  const {raw,g,vrm}=read(input);
+  assert(![...g.buffers,...(g.images||[])].some(v=>v.uri&&!v.uri.startsWith('data:')),'Embed external files first');
+  if(!ref) {
+    const {issues}=await require(dependency('gltf-validator')).validateBytes(new Uint8Array(raw));
+    console.log('glTF',issues.numErrors,'errors',issues.numWarnings,'warnings',issues.messages.filter(m=>m.severity<=1).slice(0,6));
+    assert.equal(issues.numErrors,0);
+    assert(credits.every(c=>vrm.meta.references.includes(c)));
+    for(const k of ['blink','blinkLeft','blinkRight','happy','aa','ih','ou','ee','oh'])
+      assert(vrm.expressions.preset[k]?.morphTargetBinds?.length,'Missing '+k);
+  }
+  const code=require(dependency('esbuild')).buildSync({stdin:{contents:
+    "import * as T from 'three';import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';"+
+    "import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';"+
+    "import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';window.draw="+draw.toString(),
+    resolveDir:path.dirname(dependency('three'))},bundle:true,write:false,
+    nodePaths:[path.resolve(path.dirname(dependency('three')),'../..')]}).outputFiles[0].text;
+  const executablePath=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p=>p&&fs.existsSync(p));
+  const browser=await require(dependency('playwright-core')).chromium.launch({executablePath,headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+  try {
+    const page=await browser.newPage();
+    await page.route(/^https?:/,r=>r.abort());
+    page.on('console',m=>{if(['error','log'].includes(m.type()))console.log(m.text().slice(0,300))});
+    await page.addScriptTag({content:code});
+    const data=await page.evaluate(([b,ref])=>window.draw(b,ref),[raw.toString('base64'),ref]);
+    save(out,Buffer.from(data,'base64'));
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+async function draw(base64,ref){
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  const loader=new GLTFLoader(); loader.register(p=>new VRMLoaderPlugin(p));
+  const model=await loader.parseAsync(bytes.buffer,'');
+  const v=model.userData.vrm,root=model.scene;
+  if(v) {VRMUtils.rotateVRM0(v);v.update(0)}
+  if(!ref&&!v)throw Error('VRM could not load');
+  const s=new T.Scene(); s.add(root);s.background=new T.Color(0xe4edf4);
+  const light=new T.DirectionalLight(0xfff6ea,1.9);light.position.set(1,3,4);
+  s.add(light,new T.HemisphereLight(0xffffff,0xffeee8,1.65));s.updateMatrixWorld(true);
+  const box=new T.Box3().setFromObject(root,true),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
+  const width=1.09*Math.max(size.x,size.y,size.z);
+  if(!Number.isFinite(width)||width<=0)throw Error('Empty model');
+  if(!ref){
+    const list=[];
+    root.traverse(o=>{
+      if(!o.isMesh)return;
+      const geo=o.geometry.clone();geo.morphAttributes={};geo.morphTargetsRelative=false;
+      if(!geo.index)throw Error('Missing index');
+      list.push(geo);
+    });
+    const merged=mergeGeometries(list);
+    if(!merged || merged.index.count!==list.reduce((n,m)=>n+m.index.count,0)) throw Error('Merge failed');
+    console.log('Merge OK',list.length,'primitives',merged.index.count/3,'triangles');
+  }
+  const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  const n=360;r.setSize(n,n);
+  const canvas=document.createElement('canvas');canvas.width=n*4;canvas.height=n*(ref?1:4);
+  const ctx=canvas.getContext('2d');
+  function render(i,angle,w,p,pose={}) {
+    if(v?.expressionManager){
+      v.expressionManager.resetValues();
+      for(const [k,value] of Object.entries(pose)) v.expressionManager.setValue(k,value);
+      v.update(0);
+    }
+    const c=new T.OrthographicCamera(-w/2,w/2,w/2,-w/2,.001,10*width);
+    c.position.set(p.x+3*width*Math.sin(angle),p.y,p.z+3*width*Math.cos(angle));c.lookAt(p);
+    r.render(s,c);ctx.drawImage(r.domElement,i%4*n,Math.floor(i/4)*n);
+    ctx.fillStyle='#233342';ctx.font='bold 14px sans-serif';
+    ctx.fillText(Object.entries(pose).map(([k,val])=>k+(val===.5?' 50%':'')).join(' + '),i%4*n+10,Math.floor(i/4)*n+n-12);
+  }
+  [0,.74,Math.PI/2,Math.PI].forEach((a,i)=>render(i,a,width,center));
+  if(!ref){
+    const head=v.humanoid.getRawBoneNode('head').getWorldPosition(new T.Vector3());
+    head.y+=(box.max.y-head.y)*.43;
+    const w=Math.max(.44,(box.max.y-head.y)*2.1);
+    [{},{blink:.5},{blink:1},{blinkLeft:1},{blinkRight:1},{happy:1},{aa:1},{ih:1},{ou:1},{ee:1},{oh:1}].forEach((pose,i)=>render(i+4,0,w,head,pose));
+    v.humanoid.getNormalizedBoneNode('head').rotation.set(.12,.45,.08);
+    render(15,.12,w*1.2,head,{blink:.5});
+  }
+  r.dispose();return canvas.toDataURL().split(',')[1];
+}

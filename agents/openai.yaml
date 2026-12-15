@@ -1,0 +1,4 @@
+interface:
+  display_name: "NeoRoid 作成"
+  short_description: "アバターや画像を参考に低ポリのNeoRoid VRMを制作・検証"
+  default_prompt: "$create-neoroid で添付のアバターや画像を参考に、参照元クレジット付きのNeoRoidを作って。"

@@ -1,0 +1,46 @@
+# 設計JSON
+
+すべて省略可能。以下は書式例。毎回入力の特徴から作成する。
+
+```json
+{
+  "name": "NeoRoid",
+  "version": "1.0",
+  "parts": {"HairFront":"HairFront.7","HairBack":"HairBack.3","Body":"Body1"},
+  "colors": {"skin":"#ffe2ca","hair":"#343749","iris":"#559977","outfit":"#417789","lower":"#283f51","ink":"#302036"},
+  "regions": {"Arm1":"#537283"}
+}
+```
+
+## パーツ
+
+`parts` のキーと候補は次のとおり。英字、ピリオドの有無に注意。不要な任意パーツは空文字にする。指定を省略したときの値は scripts/build.cjs の defaults を参照する。
+
+| グループ | 候補 |
+|---|---|
+| Face | Face.1 〜 Face.4 |
+| Eye / EyeBrow | Eye / EyeBrow1、EyeBrow2 |
+| Mouth / Cheek | Mouth.1、Mouth.2 / Cheek |
+| HairBase | HairBase.001 |
+| HairFront | HairFront.1 〜 HairFront.8 |
+| HairBack | HairBack.1 〜 HairBack.12 |
+| HairSide | HairSide.1 〜 HairSide.6 |
+| Ponytail | Ponytail、空文字 |
+| Ear | Ear.1 猫、Ear.2 狐、Ear.3 兎、空文字 |
+| Arm / Body | Arm.1 〜 Arm.3 / Body1 〜 Body4 |
+
+顔、目、口、髪の土台は必須。後髪は頭頂部も覆う。顔型は目の開きと目尻で選ぶ。髪の長さは assets/model.json の各メッシュの positions を3値ごとに読み、Yの最小値を比べる。身長や頭身は純正の比率を保つ。左右を入れ替えないよう正面から確認する。
+
+## 色と形
+
+- colors は共通色。regions は部位別の上書き。すべて #RRGGBB。髪は HairFront、HairSide、HairBack、HairBase、Ponytail、Ear。顔は Face、Eyebrow、Eyeline、Eyewhite、Highlight、Cheek、Mouth。左目は Eye1 と Eye2、右目は Eye3 と Eye4。袖と手は Arm1 と Arm2、上衣・首元・下衣は Body1、Body2、Body3。一部の服は下衣の領域をほぼ使わない。
+- `"transform":{"HairSide":{"scale":[1,1.06,1],"offset":[0,-4,0]}}` のようにグループ全体の中心から拡縮後、mm単位で平行移動する。左右一体パーツはX倍率で間隔も変わる。目と口は顔のモーフと整合する位置を守る。
+- `paint` は配列。各要素は `{"color":"#fff0bc","points":[[x1,y1],[x2,y2],[x3,y3]]}` の形式で、座標は数値に置換する。1024角の元UVに不透明な多角形を重ねる。左上原点で x=1024u、y=1024(1−v)。assets 内の各マスクPNGを見て領域を特定する。広い色面を優先し、細い文字や圧縮で消える模様は省く。動くまぶた、口の境界をまたがない。
+- `attachments` は必要な場合だけ使う。各要素は `{"name":"Pin","bone":"head","triangles":[["#f5d34c",[70,1040,171],[112,1045,163],[101,1084,168]]]}` の形式。各三角形は色と3頂点。右手系、上が+Y、正面が+Z、本人の左が+X。位置はバインド姿勢のモデル空間でmm。純正 positions はmのため1000倍して位置合わせする。外向きの頂点順にし、横からも見える厚みを付ける。色は全小物で64色以内。指定した人型ボーンに追従し、共通アトラスの右半分を使う。
+- authors は作者名の配列、references は追加の参照元の配列。既定は作者限定、個人非営利、クレジット必須、再配布・改変不可。権利条件は入力や指示に応じて設定を確認し、独断で緩めない。
+
+## ローカル実行
+
+- 依存は scripts/package.json に記載。通常は OS のローカルキャッシュ create-neoroid/v1 を使う。NEOROID_DEPS で場所を、CHROME_PATH でChromium系実行ファイルを指定できる。別取得版は初回に Windows PowerShell または pwsh が必要。
+- 配布素材の出典は https://neoroid-creator.pages.dev/assets/model.json と同ディレクトリ内の23枚のPNG。scripts/assets.json が固定したSHA-256一覧。素材の欠損や破損時だけ scripts/restore.ps1 で該当ファイルを再取得する。公開側のバージョンが変わり不一致の場合は、検証を無効化せず、同梱版か検証済みの同じバージョンを使う。
+- モデル作成と描画を分ける場合は `node "$s/build.cjs" design.json Avatar.vrm`、`node "$s/check.cjs" Avatar.vrm check.png`。出力は新規ファイル限定。ビューワーは外部HTTP通信を遮断する。MToonとunlitの併記で glTF Validator が MULTIPLE_EXTENSIONS を出すことがある。VRM固有の動作確認には three-vrm の描画結果を使う。
