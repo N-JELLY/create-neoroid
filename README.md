@@ -10,30 +10,47 @@
 
 画像、イラスト、既存のVRM、または文章をもとに、純正NeoRoidのパーツを組み合わせて **VRM 1.0** のアバターを作る非公式のAIエージェント向けスキルです。髪型や配色の選択から、表情の確認、VRMの書き出しまでまとめて依頼できます。
 
-**[素材同梱版をダウンロード](https://github.com/N-JELLY/create-neoroid/raw/refs/heads/main/dist/create-neoroid-bundled.zip)**　·　[パーツ早見表](assets/catalog.png)　·　[クレジット](#クレジット)
+**[素材同梱版をダウンロード](https://github.com/N-JELLY/create-neoroid/raw/refs/heads/main/dist/create-neoroid-bundled.zip)**　·　[パーツ早見表](assets/catalog.png)　·　[Credits](#credits)
+
+## 制作例　N-JELLY
+
+![左は元のVRM、右はこのスキルで新しく制作したNeoRoid。丸い耳と白い内毛、黄色のゴーグル、緑のバンド、目元の模様を再現した比較画像](docs/n-jelly-comparison.png)
+
+左のVRMを四方向から見て、右のアバターをこのスキルで新しく制作しました。純正の顔と髪をベースに、目尻から頬に沿う細い毛束や、外にはねるボブの毛先を作り込みました。耳、ゴーグル、しっぽもNeoRoidの頭身に合わせています。比較用のモデルデータは付属しません。
 
 ## 動作環境
 
 - Node.js 22以降とnpm、Google ChromeまたはMicrosoft Edge
 - [SKILL.md](SKILL.md) を読み、画像の確認、ローカルファイルの読み書き、Node.jsコマンドの実行ができるAIエージェント
 
-WindowsとCodexで動作を確認しています。他の環境ではスキルの登録方法や呼び出し方が異なる場合があります。すべてのAIモデルでの動作は未検証です。
+Windows上のCodexでVRMの生成とプレビューを確認しています。ほかのエージェントについては、公式ドキュメントに基づく導入例を掲載しています。実行環境によっては、ファイル操作やコマンド実行の許可が必要です。
 
 ## 使い方
 
-### 1. インストールする
+### 1. エージェントに登録する
 
-1. 素材同梱版のZIPを展開します。メッシュやテクスチャを別途ダウンロードする必要はありません。
-2. 展開した `create-neoroid` フォルダを、使用するエージェントのスキル保存先に置きます。WindowsのCodexでは、標準設定で `%USERPROFILE%\.codex\skills\create-neoroid\SKILL.md` が見える配置にします。
-3. 新しいセッションを開き、`$create-neoroid` を呼び出します。初回は必要なnpmパッケージを自動でインストールします。
+素材同梱版のZIPを展開し、**`create-neoroid` フォルダを丸ごと**、使うエージェントの保存先に置きます。下表のパスは作業プロジェクトのルートからの相対パスです。各フォルダの直下に `SKILL.md`、`scripts/`、`assets/` があることを確認して、新しいセッションを開いてください。
+
+| エージェント（公式ガイド） | プロジェクト内の配置先 | 呼び出し方 |
+| --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/create-neoroid/` | `/create-neoroid` に続けて依頼を入力 |
+| [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.gemini/skills/create-neoroid/` | `/skills list` で確認し、「create-neoroid を使って」と依頼 |
+| [GitHub Copilot（VS Code）](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference) | `.github/skills/create-neoroid/` | Copilotの[チャットで `/` を入力](https://code.visualstudio.com/docs/agent-customization/agent-skills#_use-skills-as-slash-commands)し、`create-neoroid` を選択 |
+| [Codex CLI・IDE拡張](https://developers.openai.com/codex/skills) | `.agents/skills/create-neoroid/` | `$create-neoroid` に続けて依頼を入力 |
+
+複数のプロジェクトで共用する場合は、Claude Codeでは `~/.claude/skills/`、Gemini CLIでは `~/.gemini/skills/`、Codexでは `~/.agents/skills/` の下に置けます。`~` はホームフォルダです。すでにスキルが認識されている場合、重複して配置する必要はありません。
+
+**スキル登録機能がない場合**は、展開したフォルダを作業場所に置き、次のように依頼してください。エージェントがローカルコマンドを実行できない場合でも、設計JSONがあれば下の手順で手元のPCから生成できます。
+
+> `create-neoroid/SKILL.md` を読み、その手順に沿って添付画像からNeoRoidを作って。VRM、確認用PNG、再編集用の設計JSONを保存して。
 
 ### 2. 素材を添付して依頼する
 
-画像やVRMを添付するか、エージェントが読み取れるローカルファイルのパスを指定します。モデル名、作者名、必要な追加クレジットも一緒に伝えてください。
+上表の方法でスキルを呼び出し、画像やVRMを添付するか、エージェントが読み取れるローカルファイルのパスを指定します。初回は必要なnpmパッケージを自動でインストールします。
 
-> $create-neoroid 添付画像をもとにNeoRoidを作って。モデル名は「ソラ」、作者名は「Aoi」。前髪の分け目と左右で違う瞳の色を残して。
+> 添付画像をもとにNeoRoidを作って。モデル名は「ミント」、作者名は「Sample Creator」。前髪の分け目と左右で違う瞳の色を残して。
 
-> $create-neoroid このVRMを参考に、髪型と服のシルエットを合わせて。背面や小物の細部はおまかせ。
+> このVRMを参考に、髪型と服のシルエットを合わせて。背面や小物の細部はおまかせ。
 
 文章だけでも作れます。見えない部分や指定のない部分はエージェントが補います。先に髪型や服を選びたい場合は、[パーツ早見表](assets/catalog.png) の名前を指定してください。
 
@@ -52,9 +69,9 @@ NeoRoidの体型やパーツに合わせて再構成するため、細部の形�
 <details>
 <summary>設計JSONから手元で再生成する</summary>
 
-スキルのルートでPowerShellを開き、保存した `design.json` を指定します。出力先には、同名のVRMとPNGが存在しない名前を選んでください。
+スキルのルートでターミナルを開き、保存した `design.json` を指定します。出力先には、同名のVRMとPNGが存在しない名前を選んでください。
 
-```powershell
+```sh
 node ./scripts/create.cjs ./design.json ./Avatar-v2.vrm
 node ./scripts/vrm.cjs inspect ./Avatar-v2.vrm
 ```
@@ -63,16 +80,26 @@ node ./scripts/vrm.cjs inspect ./Avatar-v2.vrm
 
 </details>
 
-## クレジット
+## Credits
 
-生成したVRMの参照元欄（`extensions.VRMC_vrm.meta.references`）には、次の2項目を自動で記録します。作品紹介などにクレジットを掲載する際にも使えます。
+### Skill and source assets
 
 ```text
 NeoRoid Creator 2 Original System : Aetoriz, orange, rhenium, tuttu
 Model : amayadori, mohu_yan
+Skill Development : N-JELLY
 ```
 
-同梱のメッシュとテクスチャは [NeoRoid Creator 2](https://neoroid-creator.pages.dev/) の素材を使用しています。原システムとモデルの制作者は [NeoRoidHub for Unity のクレジット](https://booth.pm/ja/items/2562276) でも確認できます。
+The bundled meshes and textures come from [NeoRoid Creator 2](https://neoroid-creator.pages.dev/). See [NeoRoidHub for Unity](https://booth.pm/ja/items/2562276) for the original system and model credits.
+
+### N-JELLY example
+
+- Original VRM (NJelly_VRM10) by Rime
+- NeoRoid adaptation by N-JELLY, created with this skill
+
+### Generated VRM files
+
+The skill writes the original system and model credits to `extensions.VRMC_vrm.meta.references`. The avatar author is set separately in `meta.authors` and defaults to `Anonymous`. Include any additional credits required by your reference materials.
 
 ## 不具合を報告するとき
 

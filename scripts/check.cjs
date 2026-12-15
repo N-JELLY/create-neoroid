@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {read,dependency,save,credits}=require('./vrm.cjs');
 const [input,out,mode]=process.argv.slice(2);
-const ref=mode==='ref';
+const ref=['ref','head','parts'].includes(mode);
 (async()=>{
   const {raw,g,vrm}=read(input);
   assert(![...g.buffers,...(g.images||[])].some(v=>v.uri&&!v.uri.startsWith('data:')),'Embed external files first');
@@ -29,12 +29,12 @@ const ref=mode==='ref';
     await page.route(/^https?:/,r=>r.abort());
     page.on('console',m=>{if(['error','log'].includes(m.type()))console.log(m.text().slice(0,300))});
     await page.addScriptTag({content:code});
-    const data=await page.evaluate(([b,ref])=>window.draw(b,ref),[raw.toString('base64'),ref]);
+    const data=await page.evaluate(([b,ref,mode])=>window.draw(b,ref,mode),[raw.toString('base64'),ref,mode]);
     save(out,Buffer.from(data,'base64'));
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
 
-async function draw(base64,ref){
+async function draw(base64,ref,mode){
   const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
   const loader=new GLTFLoader(); loader.register(p=>new VRMLoaderPlugin(p));
   const model=await loader.parseAsync(bytes.buffer,'');
@@ -47,6 +47,15 @@ async function draw(base64,ref){
   const box=new T.Box3().setFromObject(root,true),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
   const width=1.09*Math.max(size.x,size.y,size.z);
   if(!Number.isFinite(width)||width<=0)throw Error('Empty model');
+  const close=mode==='head'||mode==='parts';
+  const keys={HairFront:0x28ae76,HairBase:0x6b4cbb,HairSide:0xf07540,HairBack:0x358ac8,Ear:0xe44c91};
+  if(mode==='parts'){
+    root.traverse(o=>{
+      if(!o.isMesh)return;
+      const key=Object.keys(keys).find(k=>o.name.startsWith(k));
+      if(key)o.material=new T.MeshBasicMaterial({color:keys[key],side:T.DoubleSide});
+    });
+  }
   if(!ref){
     const list=[];
     root.traverse(o=>{
@@ -61,7 +70,7 @@ async function draw(base64,ref){
   }
   const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
   const n=360;r.setSize(n,n);
-  const canvas=document.createElement('canvas');canvas.width=n*4;canvas.height=n*(ref?1:4);
+  const canvas=document.createElement('canvas');canvas.width=n*4;canvas.height=n*(ref?1:4)+(mode==='parts'?42:0);
   const ctx=canvas.getContext('2d');
   function render(i,angle,w,p,pose={}) {
     if(v?.expressionManager){
@@ -75,7 +84,27 @@ async function draw(base64,ref){
     ctx.fillStyle='#233342';ctx.font='bold 14px sans-serif';
     ctx.fillText(Object.entries(pose).map(([k,val])=>k+(val===.5?' 50%':'')).join(' + '),i%4*n+10,Math.floor(i/4)*n+n-12);
   }
-  [0,.74,Math.PI/2,Math.PI].forEach((a,i)=>render(i,a,width,center));
+  let target=center,span=width;
+  if(close){
+    const head=v?.humanoid?.getRawBoneNode('head');
+    if(!head)throw Error('Head close-up requires a humanoid VRM. Use ref for GLB.');
+    target=head.getWorldPosition(new T.Vector3());
+    const rise=Math.max(box.max.y-target.y,width*.10);
+    const eyes=['leftEye','rightEye'].map(k=>v.humanoid.getRawBoneNode(k)?.getWorldPosition(new T.Vector3()));
+    const separation=eyes.every(Boolean)?eyes[0].distanceTo(eyes[1]):0;
+    target.y+=.46*rise;
+    span=Math.max(1.56*rise,4.25*separation);
+  }
+  [0,.74,Math.PI/2,Math.PI].forEach((a,i)=>render(i,a,span,target));
+  if(mode==='parts'){
+    ctx.fillStyle='#172432';ctx.fillRect(0,n,canvas.width,42);
+    ctx.font='bold 18px sans-serif';
+    Object.entries(keys).forEach(([k,color],i)=>{
+      const x=18+i*canvas.width/5;
+      ctx.fillStyle='#'+color.toString(16).padStart(6,'0');ctx.fillRect(x,n+10,22,22);
+      ctx.fillStyle='white';ctx.fillText(k,x+32,n+28);
+    });
+  }
   if(!ref){
     const head=v.humanoid.getRawBoneNode('head').getWorldPosition(new T.Vector3());
     head.y+=(box.max.y-head.y)*.43;

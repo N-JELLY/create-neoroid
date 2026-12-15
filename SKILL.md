@@ -15,7 +15,7 @@ description: 画像、イラスト、スクリーンショット、既存のVRM�
 
 ## 純正パーツで組む
 
-このファイルのあるフォルダを `$skill`、その中の scripts を `$s` とする。作業先は依頼の出力先か現在の作業フォルダ。Node.js 22以降とChromeまたはEdgeを使う。初回の依存関係はローカルの専用キャッシュに入る。素材別取得版だけ初回にPowerShellでサイトの静的素材を取得する。通常は同梱の assets を読み、サイト・Hub・データベースへの照会や更新確認を行わない。
+このファイルのあるフォルダを `$skill`、その中の scripts を `$s` とする。作業先は依頼の出力先か現在の作業フォルダ。コマンド例はPowerShell用。bashやzshでは `s="$skill/scripts"` として同じnodeコマンドを使う。Node.js 22以降とChromeまたはEdgeを使う。初回の依存関係はローカルの専用キャッシュに入る。素材別取得版では初回にPowerShellでサイトの静的素材を取得する。通常は同梱の assets を読み、サイト・Hub・データベースへの照会や更新確認を行わない。
 
 ```powershell
 $s = Join-Path $skill 'scripts'
@@ -30,11 +30,28 @@ node "$s/check.cjs" "$inputModel" reference.png ref
 3. `node "$s/create.cjs" design.json Avatar.vrm` を実行する。名前の衝突時は版番号を付ける。生成された同名のPNGを開き、参照と見比べる。顔・髪型・衣装の識別性、横と後ろの破綻、半目、閉眼、左右のウインク、笑顔、母音、頭の回転を確認する。顔の模様はまぶたの変形範囲を避ける。問題があれば設定を修正して再出力し、比較まで自分で済ませる。
 4. 完成VRMと確認PNG、再制作用JSONをリンクする。検証の範囲を正確に伝える。ローカルの結合試験はモーフを除いた形状の検査で、実サービスでの最適化結果は別。外部への公開やアップロードは依頼がある場合に限る。
 
-## 参照元
+### 顔まわりの照合
 
-[NeoRoid Creator 2](https://neoroid-creator.pages.dev/) の純正パーツを使う。[NeoRoidHub for Unity](https://booth.pm/ja/items/2562276) のクレジットと照合済み。生成するVRMの `extensions.VRMC_vrm.meta.references` に次の2行を別要素で入れる。Web変換ツールの担当者は追加しない。
+VRMを参照する場合は `node "$s/check.cjs" "$inputModel" source-head.png head`、出力後は `node "$s/check.cjs" Avatar.vrm result-head.png head` で頭部の四方向を比べる。画像入力なら同じ向きの参照画像と比べる。装飾の高さで画角が変わるので目の間隔を基準にする。
+
+- 耳は髪から出る高さ、根元の幅、先端の丸み、左右の間隔、内毛の見える量を別々に合わせる。短くするときは根元を髪に沈める量も検討し、単純な縦縮小で輪郭が崩れるなら外周と内側のカーブを作り直す。横から見て厚みと傾きを確認する。
+- 「横髪」は外側の輪郭と、目尻から頬に沿う毛束を区別する。尖りや隙間があれば `node "$s/check.cjs" Avatar.vrm hair-parts.png parts` で純正パーツを色分けし、原因を特定してから調整する。HairBaseやHairFrontの端も確認し、問題のない部位の形を維持する。斜めからも目を覆わず頬との間が透けないかを見る。
+- 元の顔と出力の両目の間隔をそろえ、こめかみ・目尻・頬の各高さで毛束の見かけの幅、目との隙間、毛先の向きと位置を比べる。隙間を埋めるために手前の毛束全体を太らせない。まず奥の髪の位置と重なりを直し、必要な区間だけ厚みを変える。横顔では毛先が顔から浮いていないか、背面では裾が意図せず透けていないかも確認する。
+
+### 追加パーツの仕上げ
+
+丸みのある面は、隣り合う三角形で共有する辺の座標を一致させ、外側から見た頂点順をそろえる。法線の自動補間を活かし、面ごとに影色を塗り分けない。鋭い縁や板の表裏は分ける。髪の束、布の丸み、金属の折り目はそれぞれ [設計設定](references/design.md) の `smoothAngle` を選び、斜めから見て陰影の切れ目と輪郭を確認する。色の段差もなじませたい曲面だけ `smoothColors` を有効にする。
+
+## Credits
+
+### Skill and source assets
 
 - NeoRoid Creator 2 Original System : Aetoriz, orange, rhenium, tuttu
 - Model : amayadori, mohu_yan
+- Skill Development : N-JELLY
 
-出典の追加は実際に使用した資料と必要なクレジットに限る。Hub登録作品のCC0の説明を、素材一式や入力の権利設定に一律適用しない。
+The bundled assets come from [NeoRoid Creator 2](https://neoroid-creator.pages.dev/). See [NeoRoidHub for Unity](https://booth.pm/ja/items/2562276) for the original credits.
+
+### Generated VRM files
+
+Write the original system and model credits as separate entries in `extensions.VRMC_vrm.meta.references`. Keep skill development credits separate from avatar authorship. Omit web conversion tool credits. Add other credits only for materials used. Do not assume that the CC0 terms for Hub submissions cover bundled assets or user inputs.

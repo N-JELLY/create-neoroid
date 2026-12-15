@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {dependency,hash}=require('./vrm.cjs');
+const {shade,tile}=require('./shading.cjs');
 const {PNG}=require(dependency('pngjs'));
 const files=require('./assets.json');
 function asset(name){
@@ -82,28 +83,35 @@ function attach(atlas,meshes,objects){
   const wide=new PNG({width:2048,height:1024});
   PNG.bitblt(atlas,wide,0,0,1024,1024,0,0);
   for(const m of meshes)m.uvs=m.uvs.map((v,i)=>i%2?v:v/2);
-  const palette=new Map();
-  for(const {name,bone='head',triangles} of objects){
+  const palette=new Map(),faces=[];
+  const colors=new Set();
+  for(const object of objects){
+    const {name,bone='head',triangles}=object;
     const joint=model.humanBones[bone];assert(Number.isInteger(joint)&&name&&triangles.length);
     const m={name,positions:[],indices:[],normals:[],joints:[],weights:[],uvs:[],morphs:[],attachment:true};
-    for(const [color,a,b,c] of triangles){
-      if(!palette.has(color)){
-        const id=palette.size;assert(id<64);const x=1024+id%8*128,y=Math.floor(id/8)*128;
-        const rgba=[...rgb(color),255];
-        for(let j=y;j<y+128;j++)for(let i=x;i<x+128;i++)wide.data.set(rgba,4*(j*2048+i));
-        palette.set(color,[x,y]);
-      }
-      const [x,y]=palette.get(color);
-      const u=b.map((q,k)=>q-a[k]),v=c.map((q,k)=>q-a[k]);
-      const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-      const len=Math.hypot(...n);assert(len>1e-6);
+    const corners=shade(object,rgb);
+    for(const [f,[color,a,b,c]] of triangles.entries()){
+      colors.add(color.toLowerCase());assert(colors.size<=64,'Too many attachment colors');
+      const paints=corners.slice(3*f,3*f+3).map(v=>v.paint);
+      const key=paints.flat().join(',');
+      if(!palette.has(key))palette.set(key,{id:palette.size,paints});
+      faces.push({mesh:m,id:palette.get(key).id});
       [a,b,c].forEach((p,i)=>{
-        m.positions.push(...p.map(q=>q/1000));m.normals.push(...n.map(q=>q/len));
+        m.positions.push(...p.map(q=>q/1000));m.normals.push(...corners[3*f+i].normal);
         m.indices.push(m.indices.length);m.weights.push(1,0,0,0);m.joints.push(joint,0,0,0);
-        m.uvs.push((x+[32,96,64][i])/2048,1-(y+[96,96,32][i])/1024);
       });
     }
     meshes.push(m);
+  }
+  const columns=palette.size<=64?8:palette.size<=256?16:32;
+  assert(palette.size<=columns**2,'Too many gradients. Limit smoothColors to shaded surfaces.');
+  const size=1024/columns;
+  const origin=id=>[1024+id%columns*size,Math.floor(id/columns)*size];
+  for(const {id,paints} of palette.values())tile(wide,...origin(id),size,paints);
+  for(const {mesh,id} of faces){
+    const [x,y]=origin(id);
+    for(const [u,v] of [[.25,.75],[.75,.75],[.5,.25]])
+      mesh.uvs.push((x+size*u)/2048,1-(y+size*v)/1024);
   }
   return wide;
 }
