@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@pixiv/three-vrm": "3.6.1",
+    "@pixiv/three-vrm-materials-mtoon": "3.6.1",
+    "@webxr-jp/avatar-optimizer": "0.9.0",
+    "three": "0.187.0"
+  },
+  "name": "create-neoroid-optimizer-check",
+  "private": true
+}

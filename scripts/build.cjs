@@ -14,6 +14,15 @@ const model=JSON.parse(asset('model.json'));
 const defaults={Face:'Face.1',HairFront:'HairFront.1',HairSide:'HairSide.1',HairBack:'HairBack.8',
   HairBase:'HairBase.001',EyeBrow:'EyeBrow1',Mouth:'Mouth.1',Arm:'Arm.1',Body:'Body1',Ear:'',Ponytail:'',Eye:'Eye',Cheek:'Cheek'};
 const layers='Eye2 Eye4 Eyeline HairSide Ponytail Cheek Ear HairFront Face HairBase Eyebrow Eyewhite Mouth HairBack Arm1 Arm2 Body1 Body2 Body3 Eye1 Eye3 Highlight'.split(' ');
+// Both pinned mouths have the same 29 vertices. Unfold the closed-lip UV
+// into a single wide island. Padding alone is lost when an optimizer only
+// rasterizes covered triangles. Coordinates are in the original 1024px atlas.
+const lipUV=[
+  [88,0],[76,-20],[76,0],[44,20],[44,0],[22,0],[22,20],[0,0],[0,20],
+  [62,0],[62,-20],[22,-20],[0,-20],[44,-20],[62,20],[76,20],
+  [-88,0],[-76,0],[-76,-20],[-44,20],[-22,20],[-22,0],[-44,0],
+  [-62,0],[-62,-20],[-22,-20],[-44,-20],[-62,20],[-76,20]
+].flatMap(([x,y])=>[(248+x)/1024,1-(688+y)/1024]);
 function rgb(s){
   assert(/^#[a-f0-9]{6}$/i.test(s),'Expected #RRGGBB, got '+s);
   return [1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
@@ -39,8 +48,7 @@ function tint(cfg){
       dst[i+3]=255;
     }
   }
-  // Both stock mouths use the same mirrored UV strip. Reserve its empty
-  // border for filtering and preserve the original centre-to-corner shading.
+  // Read the stock shading before applying custom paint.
   const mouth=Buffer.from(dst.subarray(4*(649*1024+200),4*(649*1024+256)));
   // Broad paint on the original UV canvas. Opaque polygons are expressed in pixels.
   for(const {color,points} of cfg.paint||[]){
@@ -55,8 +63,9 @@ function tint(cfg){
       for(let i=0;i<hits.length;i+=2)for(let x=Math.max(0,Math.ceil(hits[i]));x<Math.min(1024,hits[i+1]);x++)dst.set([...c,255],4*(y*1024+x));
     }
   }
-  for(let y=636;y<666;y++)for(let x=187;x<265;x++){
-    const src=4*Math.max(0,Math.min(55,x-200));
+  // This rectangle is clear of every other stock UV, including alternate parts.
+  for(let y=656;y<720;y++)for(let x=144;x<352;x++){
+    const src=4*Math.min(55,Math.floor(Math.abs(x+.5-248)*56/88));
     dst.set(mouth.subarray(src,src+4),4*(y*1024+x));
   }
   return atlas;
@@ -71,6 +80,10 @@ function select(cfg){
     if(!name) continue;
     const m=structuredClone(model.meshes.find(m=>m.name===name));
     assert(m && name.replace(/\.?\d+(?:\.Sym)?$/,'')===key,'Invalid part '+key+' = '+name);
+    if(key==='Mouth'){
+      assert.equal(m.uvs.length,lipUV.length);
+      m.uvs=lipUV.slice();
+    }
     const t=cfg.transform?.[key];
     if(t){
       const {offset=[0,0,0],scale=[1,1,1]}=t;
