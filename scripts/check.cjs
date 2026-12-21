@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {read,dependency,save,credits}=require('./vrm.cjs');
 const [input,out,mode]=process.argv.slice(2);
-const ref=['ref','head','parts'].includes(mode);
+const ref=['ref','head','parts','mouth'].includes(mode);
 (async()=>{
   const {raw,g,vrm}=read(input);
   assert(![...g.buffers,...(g.images||[])].some(v=>v.uri&&!v.uri.startsWith('data:')),'Embed external files first');
@@ -70,7 +70,7 @@ async function draw(base64,ref,mode){
   }
   const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
   const n=360;r.setSize(n,n);
-  const canvas=document.createElement('canvas');canvas.width=n*4;canvas.height=n*(ref?1:4)+(mode==='parts'?42:0);
+  const canvas=document.createElement('canvas');canvas.width=n*4;canvas.height=n*(mode==='mouth'?2:ref?1:4)+(mode==='parts'?42:0);
   const ctx=canvas.getContext('2d');
   function render(i,angle,w,p,pose={}) {
     if(v?.expressionManager){
@@ -95,7 +95,14 @@ async function draw(base64,ref,mode){
     target.y+=.46*rise;
     span=Math.max(1.56*rise,4.25*separation);
   }
-  [0,.74,Math.PI/2,Math.PI].forEach((a,i)=>render(i,a,span,target));
+  if(mode==='mouth'){
+    const mouth=root.getObjectByName('Mouth1')||root.getObjectByName('Mouth2');
+    if(!v||!mouth?.isMesh)throw Error('Mouth view requires a generated NeoRoid VRM.');
+    const box=new T.Box3().setFromObject(mouth,true),p=box.getCenter(new T.Vector3());
+    const w=Math.max(.102,box.getSize(new T.Vector3()).x*1.6);
+    [{},{aa:.5},{aa:1},{ih:1},{ou:1},{ee:1},{oh:1},{happy:1,aa:1}]
+      .forEach((pose,i)=>render(i,0,w,p,pose));
+  }else [0,.74,Math.PI/2,Math.PI].forEach((a,i)=>render(i,a,span,target));
   if(mode==='parts'){
     ctx.fillStyle='#172432';ctx.fillRect(0,n,canvas.width,42);
     ctx.font='bold 18px sans-serif';

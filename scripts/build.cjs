@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {dependency,hash}=require('./vrm.cjs');
 const {shade,tile}=require('./shading.cjs');
+const {checkAccessories}=require('./geometry.cjs');
 const {PNG}=require(dependency('pngjs'));
 const files=require('./assets.json');
 function asset(name){
@@ -24,6 +25,8 @@ function tint(cfg){
     Eyeline:ink,Eyewhite:white,Mouth:'#9c3641',Arm1:outfit,Arm2:skin,Body1:outfit,Body2:skin,Body3:lower,
     HairFront:hair,HairSide:hair,HairBack:hair,HairBase:hair,Ponytail:hair,Ear:hair,...cfg.regions};
   for(const k in cfg.regions)assert(layers.includes(k),'Unknown region '+k);
+  const [r,g,b]=rgb(palette.Mouth);
+  if(.2126*r+.7152*g+.0722*b>180)palette.Mouth='#9c3641';
   const atlas=PNG.sync.read(asset('Base.png'));
   const dst=atlas.data;
   for(const layer of layers){
@@ -36,6 +39,9 @@ function tint(cfg){
       dst[i+3]=255;
     }
   }
+  // Both stock mouths use the same mirrored UV strip. Reserve its empty
+  // border for filtering and preserve the original centre-to-corner shading.
+  const mouth=Buffer.from(dst.subarray(4*(649*1024+200),4*(649*1024+256)));
   // Broad paint on the original UV canvas. Opaque polygons are expressed in pixels.
   for(const {color,points} of cfg.paint||[]){
     const c=rgb(color);assert(points.length>=3);
@@ -49,11 +55,16 @@ function tint(cfg){
       for(let i=0;i<hits.length;i+=2)for(let x=Math.max(0,Math.ceil(hits[i]));x<Math.min(1024,hits[i+1]);x++)dst.set([...c,255],4*(y*1024+x));
     }
   }
+  for(let y=636;y<666;y++)for(let x=187;x<265;x++){
+    const src=4*Math.max(0,Math.min(55,x-200));
+    dst.set(mouth.subarray(src,src+4),4*(y*1024+x));
+  }
   return atlas;
 }
 function select(cfg){
   const parts={...defaults,...cfg.parts};
   assert(parts.Face && parts.Mouth && parts.Eye && parts.HairBase);
+  assert(parts.Arm && parts.Body,'Keep the stock floating hands and body.');
   const meshes=[];
   for(const [key,name] of Object.entries(parts)){
     assert(Object.hasOwn(defaults,key),'Unknown group '+key);
@@ -63,6 +74,8 @@ function select(cfg){
     const t=cfg.transform?.[key];
     if(t){
       const {offset=[0,0,0],scale=[1,1,1]}=t;
+      if(key==='Arm'||key==='Body')assert(scale.every(n=>n===1)&&offset.every(n=>n===0),
+        'Keep the stock Arm and Body transforms. Choose another stock part or change its colors.');
       assert(scale.length===3&&scale.every(n=>Number.isFinite(n)&&n>0)&&offset.length===3);
       const center=[0,1,2].map(k=>{
         const a=m.positions.filter((_,i)=>i%3===k); return (Math.min(...a)+Math.max(...a))/2;
@@ -76,6 +89,7 @@ function select(cfg){
     }
     meshes.push(m);
   }
+  checkAccessories(meshes,cfg.attachments);
   return meshes;
 }
 function attach(atlas,meshes,objects){
