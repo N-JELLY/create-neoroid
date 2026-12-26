@@ -1,11 +1,11 @@
 'use strict';
 // Orthographic part index, computed locally from the same bind-pose geometry.
 const {model}=require('./build.cjs');
-const {dependency,save}=require('./vrm.cjs');
+const {dependency,save,main}=require('./vrm.cjs');
 const fs=require('node:fs'),path=require('node:path');
-const list=model.meshes.filter(m=>!m.name.endsWith('.Sym')&&m.name!=='HairBase').sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));
+const list=model.meshes.filter(m=>!m.name.endsWith('.Sym')).sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));
 const pw=require(dependency('playwright-core'));
-(async()=>{
+main(async()=>{
   const executablePath=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p=>p&&fs.existsSync(p));
@@ -14,13 +14,13 @@ const pw=require(dependency('playwright-core'));
     const page=await browser.newPage();
     const data=await page.evaluate(list=>{
       const cvs=document.createElement('canvas'),ctx=cvs.getContext('2d');
-      cvs.width=1440;cvs.height=8*158;
+      cvs.width=1440;cvs.height=Math.ceil(list.length/6)*158;
       ctx.fillStyle='#edf1f4';ctx.fillRect(0,0,cvs.width,cvs.height);
       list.forEach(({positions,indices,normals,name},i)=>{
         const x=i%6*240,y=Math.floor(i/6)*158;
         ctx.fillStyle='white';ctx.fillRect(x+2,y+2,236,154);
         ctx.fillStyle='#1b3547';ctx.font='bold 15px sans-serif';ctx.fillText(name,x+10,y+148);
-        for(const [side,a] of [name.startsWith('HairBack')?Math.PI:0,1.25].entries()){
+        for(const [side,a] of [/^Hair(Back|Base)/.test(name)?Math.PI:0,1.25].entries()){
           const map=([u,v,w])=>[u*Math.cos(a)-w*Math.sin(a),v,u*Math.sin(a)+w*Math.cos(a)];
           const points=Array.from({length:positions.length/3},(_,j)=>map(positions.slice(3*j,3*j+3)));
           const lo=[0,1].map(k=>Math.min(...points.map(p=>p[k]))),hi=[0,1].map(k=>Math.max(...points.map(p=>p[k])));
@@ -42,4 +42,4 @@ const pw=require(dependency('playwright-core'));
     },list);
     save(process.argv[2]||path.join(__dirname,'../assets/catalog.png'),Buffer.from(data,'base64'));
   }finally{await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

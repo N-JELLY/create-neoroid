@@ -1,11 +1,12 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const {read,dependency,save,credits,hash}=require('./vrm.cjs');
+const {read,dependency,save,main,credits,hash}=require('./vrm.cjs');
 const [input,out,mode]=process.argv.slice(2);
+const modes=['ref','head','parts','mouth','hair','body','swing','beside','optimizer','atlas'];
 const optimize=mode==='optimizer'||mode==='atlas';
 const resolution=Number(process.argv[5]||512);
-if(optimize)assert([256,512,1024,2048].includes(resolution),'Choose 256, 512, 1024 or 2048.');
-const ref=['ref','head','parts','mouth'].includes(mode);
+const ref=!!mode&&!optimize;
+const drawings=mode==='beside'?process.argv.slice(5):[];
 
 // Keep the browser-only optimizer dependencies out of ordinary builds.
 function optimizerDirectory(){
@@ -25,7 +26,12 @@ function optimizerDirectory(){
   }
   return dir;
 }
-(async()=>{
+main(async()=>{
+  assert(input&&out,'check.cjs input.vrm output.png ['+modes.join(' | ')+'] [resolution, or for beside: front.png side.png back.png]');
+  assert(!mode||modes.includes(mode),'Unknown view '+mode+'. Choose '+modes.join(', '));
+  if(optimize)assert([256,512,1024,2048].includes(resolution),'Choose 256, 512, 1024 or 2048.');
+  assert(mode!=='beside'||drawings.length&&drawings.length<4&&drawings.every(f=>fs.existsSync(f)),'beside needs the drawings: front.png side.png back.png');
+  assert(!fs.existsSync(out),out+' exists. Choose a new file name');
   const {raw,g,vrm}=read(input);
   assert(![...g.buffers,...(g.images||[])].some(v=>v.uri&&!v.uri.startsWith('data:')),'Embed external files first');
   if(!ref) {
@@ -60,12 +66,12 @@ function optimizerDirectory(){
     });
     page.on('console',m=>{if(['error','log'].includes(m.type()))console.log(m.text().slice(0,300))});
     await page.addScriptTag({content:code});
-    const data=await page.evaluate(args=>window.draw(...args),[raw.toString('base64'),ref,mode,resolution]);
+    const data=await page.evaluate(args=>window.draw(...args),[raw.toString('base64'),ref,mode,resolution,drawings.map(f=>'data:image/'+(/\.jpe?g$/i.test(f)?'jpeg':/\.webp$/i.test(f)?'webp':'png')+';base64,'+fs.readFileSync(f).toString('base64'))]);
     save(out,Buffer.from(data,'base64'));
   } finally {await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+});
 
-async function draw(base64,ref,mode,resolution){
+async function draw(base64,ref,mode,resolution,drawings){
   const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
   const loader=new GLTFLoader(); loader.register(p=>new VRMLoaderPlugin(p));
   const model=await loader.parseAsync(bytes.buffer,'');
@@ -112,21 +118,23 @@ async function draw(base64,ref,mode,resolution){
     if(!merged || merged.index.count!==list.reduce((n,m)=>n+m.index.count,0)) throw Error('Merge failed');
     console.log('Merge OK',list.length,'primitives',merged.index.count/3,'triangles');
   }
-  const n=360;r.setSize(n,n);
-  const rows=window.optimizeModel?6:mode==='mouth'?2:ref?1:4;
+  const n=mode==='beside'?480:360;r.setSize(n,n);
+  const rows=window.optimizeModel?6:mode==='swing'?4:['mouth','hair','beside'].includes(mode)?2:ref?1:4;
   const canvas=document.createElement('canvas');canvas.width=n*4;canvas.height=n*rows+(mode==='parts'?42:0);
   const ctx=canvas.getContext('2d');
-  function render(i,angle,w,p,pose={}) {
-    if(v?.expressionManager){
+  ctx.fillStyle='#e4edf4';ctx.fillRect(0,0,canvas.width,canvas.height);
+  function render(i,angle,w,p,pose={},rise=0,label='') {
+    if(pose&&v?.expressionManager){ // null keeps the pose of the moment, swinging hair included
       v.expressionManager.resetValues();
       for(const [k,value] of Object.entries(pose)) v.expressionManager.setValue(k,value);
       v.update(0);
     }
     const c=new T.OrthographicCamera(-w/2,w/2,w/2,-w/2,.001,10*width);
-    c.position.set(p.x+3*width*Math.sin(angle),p.y,p.z+3*width*Math.cos(angle));c.lookAt(p);
+    const flat=3*width*Math.cos(rise);
+    c.position.set(p.x+flat*Math.sin(angle),p.y+3*width*Math.sin(rise),p.z+flat*Math.cos(angle));c.lookAt(p);
     r.render(s,c);ctx.drawImage(r.domElement,i%4*n,Math.floor(i/4)*n);
     ctx.fillStyle='#233342';ctx.font='bold 14px sans-serif';
-    ctx.fillText(Object.entries(pose).map(([k,val])=>k+(val===.5?' 50%':'')).join(' + '),i%4*n+10,Math.floor(i/4)*n+n-12);
+    ctx.fillText(label||Object.entries(pose||{}).map(([k,val])=>k+(val===.5?' 50%':'')).join(' + '),i%4*n+10,Math.floor(i/4)*n+n-12);
   }
   let target=center,span=width;
   if(close){
@@ -149,7 +157,58 @@ async function draw(base64,ref,mode,resolution){
     v.expressionManager.resetValues();
     v.update(0);
   }
-  if(mode!=='mouth')[0,.74,Math.PI/2,Math.PI].forEach((a,i)=>render(i,a,span,target));
+  const degree=Math.PI/180;
+  if(mode==='hair'){
+    // Hold these beside the front, side and back views of the reference.
+    const head=v.humanoid.getRawBoneNode('head').getWorldPosition(new T.Vector3()),low=box.min.y+.12*size.y;
+    head.y=(box.max.y+low)/2;head.z-=.03;
+    const w=1.08*Math.max(.5,box.max.y-low);
+    [['front',0,0],['front left',45,0],['left',90,0],['back left',135,0],['back',180,0],['back, above',180,40],['front, above',0,40],['top',0,85]]
+      .forEach(([label,a,e],i)=>render(i,a*degree,w,head,{},e*degree,label));
+  }
+  if(mode==='swing'){
+    if(!v.springBoneManager?.joints.size)throw Error('This avatar has nothing that swings.');
+    const node=k=>v.humanoid.getNormalizedBoneNode(k),height=node('hips').position.y;
+    const moves={'tilt left':()=>({z:-25}),'tilt right':()=>({z:25}),nod:()=>({x:28}),
+      walk:t=>({y:9*Math.sin(5.2*t),x:3*Math.sin(10.4*t),h:7*Math.sin(5.2*t+.4),up:.012*Math.abs(Math.sin(5.2*t)),go:1.3*t}),
+      run:t=>({y:8*Math.sin(9*t),x:4*Math.sin(18*t),h:8*Math.sin(9*t+.4),up:.03*Math.abs(Math.sin(9*t)),go:4*t}),
+      shake:t=>({y:40*Math.sin(9*t)})};
+    Object.entries({rest:()=>({}),...moves}).forEach(([label,move],i)=>{
+      let far=0;
+      const start=root.position.clone(),set=t=>{
+        const m=move(t),ease=Math.min(1,t/.35)*degree;
+        node('head').rotation.set((m.x||0)*ease,(m.y||0)*ease,(m.z||0)*ease);
+        node('hips').rotation.y=(m.h||0)*ease;node('hips').position.y=height+(m.up||0);
+        root.position.set(start.x,start.y,start.z+(m.go||0));
+      };
+      set(0);v.update(0);root.updateMatrixWorld(true);v.springBoneManager.reset();
+      for(let k=1;k<=150;k++){
+        set(k/60);v.update(1/60);
+        for(const j of v.springBoneManager.joints)far=Math.max(far,2*Math.acos(Math.min(1,Math.abs(j.bone.quaternion.w)))/degree);
+      }
+      root.updateMatrixWorld(true);
+      const p=center.clone();p.z+=root.position.z-start.z;
+      const side=label==='walk'||label==='run';
+      render(i,(side?90:150)*degree,width,p,null,0,label+' '+Math.round(far)+' deg');
+      render(i+8,(side?50:0)*degree,width,p,null,0,label+', from the front');
+      root.position.copy(start);
+    });
+  }
+  if(mode==='body'){
+    // The clothes from close by. The head floats above the picture.
+    const w=.39,p=new T.Vector3(0,.625,-.02);
+    [['front',0],['front left',45],['left',90],['back',180]].forEach(([label,a],i)=>render(i,a*degree,w,p,{},.12,label));
+  }
+  if(mode==='beside'){
+    // Drawings above, the avatar from the same sides below.
+    for(const [i,src] of drawings.entries()){
+      const m=new Image();m.src=src;await m.decode();
+      const k=Math.min(n/m.width,n/m.height);
+      ctx.drawImage(m,i*n+(n-m.width*k)/2,(n-m.height*k)/2,m.width*k,m.height*k);
+    }
+    [['front',0],['left',90],['back',180],['front left',40]].forEach(([label,a],i)=>render(i+4,a*degree,span,target,{},0,label));
+  }
+  if(!['mouth','hair','body','beside','swing'].includes(mode))[0,.74,Math.PI/2,Math.PI].forEach((a,i)=>render(i,a,span,target));
   if(mode==='parts'){
     ctx.fillStyle='#172432';ctx.fillRect(0,n,canvas.width,42);
     ctx.font='bold 18px sans-serif';

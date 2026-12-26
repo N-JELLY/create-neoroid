@@ -4,6 +4,31 @@ const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
 
+// Light and shade of the stock hair run from its colour to a clean darker tone of it.
+// Multiplying the grey picture with the colour would turn pale hair muddy at the tips.
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),deepest=8; // steps of L* between hair and shade
+function lightness(color){
+  const [r,g,b]=color.map(v=>v/255).map(v=>v>.04045?((v+.055)/1.055)**2.4:v/12.92),y=.2126*r+.7152*g+.0722*b;
+  return y>.008856?116*Math.cbrt(y)-16:903.3*y;
+}
+function darker(color){
+  const c=color.map(v=>v/255),hi=Math.max(...c),lo=Math.min(...c),light=(hi+lo)/2,range=hi-lo;
+  const tone=light>.6?light-.12:light*.76;
+  if(!range)return c.map(()=>255*tone);
+  const rich=(1-Math.abs(2*tone-1))/(1-Math.abs(2*light-1))*(light>.75?.68:1);
+  return c.map(v=>255*(tone+(v-light)*rich));
+}
+function hairTone(color,strongest){
+  const dark=darker(color),drop=t=>lightness(color)-lightness(mix(color,dark,.9*t));
+  let most=1;
+  if(drop(1)>deepest){
+    let low=0;
+    for(let i=0;i<12;i++){const t=(low+most)/2;if(drop(t)>deepest)most=t;else low=t}
+    most=low;
+  }
+  return grey=>mix(color,dark,most*Math.min(strongest,.9*Math.min(1,(255-grey)/95)));
+}
+
 // Atlas UVs split every triangle. Link corners through shared edges in bind space
 // without welding the exported vertices, touching skin weights or joining islands.
 function shade({triangles,smoothAngle=60,smoothColors=false},rgb){
@@ -76,4 +101,4 @@ function tile(atlas,x,y,size,colors){
     atlas.data[offset+3]=255;
   }
 }
-module.exports={shade,tile};
+module.exports={shade,tile,hairTone};

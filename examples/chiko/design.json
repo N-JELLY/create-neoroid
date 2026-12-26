@@ -1,0 +1,32 @@
+{
+  "name": "Chiko",
+  "parts": {"HairFront":"HairFront.6","HairSide":"HairSide.3","HairBack":"HairBack.2","EyeBrow":"EyeBrow1","Body":"Body2","Arm":"Arm.3"},
+  "colors": {"skin":"#ffe3d8","hair":"#cfc8d1","outfit":"#fdfbf9","lower":"#fdfbf9","ink":"#2e2526"},
+  "regions": {"Mouth":"#a8434c","Eyebrow":"#8f8794","Cheek":"#ffc6c2"},
+  "eyes": {"color":"#6e4d3c"},
+  "transform": {
+    "Mouth": {"scale":[1.15,1.7,1],"offset":[0,2,0]}
+  },
+  "smile": {"A":0.8},
+  "teeth": {"front":2},
+  "clothes": [
+    {"color":"#ffdc66","band":[400,652]},
+    {"color":"#ffdc66","front":[[-39,645],[-36,728],[36,728],[39,645]]},
+    {"color":"#ffdc66","front":[[22,722],[24,800],[41,800],[37,722]]},
+    {"color":"#ffdc66","front":[[-22,722],[-24,800],[-41,800],[-37,722]]},
+    {"color":"#ffdc66","line":[[28,654],[-34,776]],"side":"back","width":15},
+    {"color":"#ffdc66","line":[[-28,654],[34,776]],"side":"back","width":15},
+    {"color":"#d9a52c","band":[640,643]},
+    {"color":"#d9a52c","band":[661,664]},
+    {"color":"#ff9d22","dots":[[0,694],[-37,610],[36,612],[-58,562],[55,564],[-2,556]],"size":35,"side":"front"}
+  ],
+  "strands": [
+    {"name":"Tail","bone":"hips","root":"back","color":"#b9b0bd","width":[13,12,11,10,8,6,3],"thick":1,"swing":{"gravity":0},
+      "path":[[0,636,0],[2,606,-140],[30,552,-172],[96,506,-178],[172,500,-166],[214,540,-150],[236,588,-142],[262,606,-138]]}
+  ],
+  "rounds": [
+    {"name":"Ear","at":[176,1150,-34],"axis":[0.1,-0.1,1],"sides":24,"mirror":true,
+      "color":["#beb6c1","#beb6c1","#cfc8d1","#cfc8d1","#ffc6bd","#ffc6bd"],
+      "profile":[[0,-15],[78,-10],[92,-1],[88,10],[72,8],[46,-2],[0,-4]]}
+  ]
+}

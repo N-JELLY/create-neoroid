@@ -36,7 +36,17 @@ function serialize(g,tail) {
 }
 
 function save(file,data) {
+  assert(!fs.existsSync(file),file+' exists. Choose a new file name');
   fs.writeFileSync(file,data,{flag:'wx'});
+}
+
+// Command line scripts: a mistake in the input is one readable line. NEOROID_DEBUG=1 adds the place in the code.
+async function main(work) {
+  try {await work()}
+  catch(e) {
+    if(e.status===undefined)console.error('ERROR '+(process.env.NEOROID_DEBUG ? e.stack : e.message)); // else the script it called has told it
+    process.exitCode=1;
+  }
 }
 
 function stamp(g,config) {
@@ -69,8 +79,8 @@ function inspect(file) {
     expressions:vrm ? Object.keys({...vrm.expressions?.preset,...vrm.expressions?.custom}) : old?.blendShapeMaster?.blendShapeGroups?.map(o=>o.name),
     recipe:!!g.extras?.neoRoidRecipe};
 }
-module.exports={dependency,read,serialize,save,stamp,hash,inspect,credits};
-if(require.main===module) {
+module.exports={dependency,read,serialize,save,main,stamp,hash,inspect,credits};
+if(require.main===module)main(()=>{
   const [cmd,input,out,options] = process.argv.slice(2);
   if(cmd==='inspect') console.log(JSON.stringify(inspect(input),null,2));
   else if(cmd==='finish') {
@@ -80,4 +90,4 @@ if(require.main===module) {
     save(out,serialize(g,tail));
     console.log(JSON.stringify(inspect(out),null,2));
   } else throw Error('inspect input.vrm | finish input.vrm output.vrm [metadata.json]');
-}
+});
